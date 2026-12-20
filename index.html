@@ -61,6 +61,26 @@ body{min-width:0}
 }
 @media(hover:none){.art-card:hover{transform:none;box-shadow:none}.art-card:hover .portrait-preview{transform:none}}
 
+
+
+.music-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 13px;border:1px solid #cdbda3;border-radius:999px;background:transparent;color:var(--ink);cursor:pointer;font:600 12px/1 system-ui,sans-serif;white-space:nowrap;touch-action:manipulation;flex:none}
+.music-toggle:hover{background:#e7dcc8}
+.music-toggle svg{width:19px;height:19px;display:block;fill:currentColor}
+.music-toggle .pause-symbol{display:none}
+.music-toggle.playing .play-symbol{display:none}
+.music-toggle.playing .pause-symbol{display:block}
+.art-mode .music-toggle{border-color:#6d5a47;color:#eadcc8}
+.art-mode .music-toggle:hover{background:#30241e}
+@media(max-width:640px){
+ .head-inner{display:grid;grid-template-columns:auto minmax(0,1fr) 44px;gap:5px;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
+ .brand{font-size:20px;gap:3px}.brand-mark{font-size:18px}
+ .site-nav{justify-content:center;font-size:12px;gap:clamp(1px,1.25vw,8px);min-width:0}
+ .site-nav a{padding-inline:3px}
+ .music-toggle{width:44px;height:44px;padding:0;gap:0}
+ .music-toggle .music-label{display:none}
+}
+@media(max-width:320px){.brand{font-size:18px}.brand-mark{font-size:16px}.site-nav{font-size:11px}.site-nav a{padding-inline:2px}.head-inner{gap:3px}}
+
 </style>
 </head>
 <body>
@@ -72,9 +92,13 @@ body{min-width:0}
       <a href="#sunset" data-route="sunset">Sunset</a>
       <a href="#sunflower" data-route="sunflower">Sunflower</a>
     </nav>
-    <span class="header-note">A poem, in twelve languages.</span>
+    <button id="music-toggle" class="music-toggle" type="button" aria-label="Play background music" aria-pressed="false" title="Play background music">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="play-symbol" d="M8 4.8c-.7-.4-1.5.1-1.5.9v12.6c0 .8.8 1.3 1.5.9l10.7-6.3c.7-.4.7-1.4 0-1.8L8 4.8Z"/><g class="pause-symbol"><rect x="6.5" y="5" width="4.2" height="14" rx="1"/><rect x="13.3" y="5" width="4.2" height="14" rx="1"/></g></svg>
+      <span class="music-label">Play music</span>
+    </button>
   </div>
 </header>
+<audio id="background-music" src="./Pahula.mp3" preload="none" loop playsinline></audio>
 <main id="home" class="home">
   <div class="hero">
     <section class="intro">
@@ -174,5 +198,53 @@ body{min-width:0}
   render();
 })();
 </script>
+
+<script>
+(() => {
+  'use strict';
+  const audio = document.getElementById('background-music');
+  const button = document.getElementById('music-toggle');
+  const label = button.querySelector('.music-label');
+  let userPaused=false, hasStarted=false;
+  audio.volume=0.5;
+  function sync() {
+    const playing=!audio.paused&&!audio.ended;
+    button.classList.toggle('playing',playing);
+    button.setAttribute('aria-pressed',String(playing));
+    const action=playing?'Pause':'Play';
+    button.setAttribute('aria-label',action+' background music');
+    button.title=action+' background music';
+    label.textContent=action+' music';
+  }
+  function play() {
+    if(!audio.paused)return;
+    try {
+      const promise=audio.play();
+      if(promise&&typeof promise.catch==='function')promise.catch(()=>sync());
+    } catch { sync(); }
+  }
+  audio.addEventListener('play',sync);
+  audio.addEventListener('playing',()=>{hasStarted=true;sync()});
+  audio.addEventListener('pause',sync);
+  audio.addEventListener('ended',sync);
+  audio.addEventListener('error',()=>{
+    sync();
+    button.title='Music could not load. Check that Pahula.mp3 is beside index.html.';
+  });
+  button.addEventListener('click',(event)=>{
+    event.stopPropagation();
+    if(audio.paused||audio.ended){userPaused=false;play()}
+    else{userPaused=true;audio.pause()}
+  });
+  // Start on the first interaction if the browser disallows audible autoplay.
+  // Keep the music element outside the artwork viewer, so navigation never resets it.
+  document.addEventListener('click',event=>{
+    if(event.isTrusted&&!button.contains(event.target)&&!userPaused&&!hasStarted)play();
+  },{capture:true});
+  sync();
+  play();
+})();
+</script>
+
 </body>
 </html>
